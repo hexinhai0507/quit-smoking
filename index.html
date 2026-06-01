@@ -1,1 +1,381 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>戒烟记录器</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
 
+/* ── 档位颜色变量 ── */
+:root {
+  --bg-start: #1a1a2e; --bg-end: #0f3460;
+  --card-bg: rgba(255,255,255,0.05);
+  --accent: #e94560;
+  --accent-glow: rgba(233,69,96,0.3);
+  --text-primary: #e0e0f0;
+  --text-secondary: #6c6c80;
+  --btn-bg-start: rgba(233,69,96,0.2);
+  --btn-bg-end: rgba(233,69,96,0.05);
+  --btn-border: rgba(233,69,96,0.3);
+  --border-subtle: rgba(255,255,255,0.06);
+  --motivation-color: #a0a0b0;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  min-height: 100vh;
+  display: flex; justify-content: center; align-items: center;
+  user-select: none; -webkit-user-select: none;
+  transition: background 0.8s ease;
+  background: linear-gradient(135deg, var(--bg-start), var(--bg-end));
+}
+
+.card {
+  background: var(--card-bg);
+  backdrop-filter: blur(20px);
+  border-radius: 24px;
+  padding: 36px 32px 28px;
+  width: 370px;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+  border: 1px solid rgba(255,255,255,0.08);
+  transition: all 0.6s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.card::before {
+  content: '';
+  position: absolute; top: -80px; right: -80px;
+  width: 200px; height: 200px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--accent-glow), transparent 70%);
+  transition: all 0.8s ease;
+  pointer-events: none;
+}
+
+.header { text-align: center; margin-bottom: 20px; }
+.header h1 {
+  font-size: 20px; color: var(--text-secondary); font-weight: 400; letter-spacing: 2px;
+}
+.header .date {
+  font-size: 13px; color: var(--text-secondary); margin-top: 4px; opacity: 0.7;
+}
+
+/* ── 鼓励/嘲讽 文案区 ── */
+.motto-box {
+  text-align: center; margin-bottom: 16px; min-height: 52px;
+  display: flex; align-items: center; justify-content: center;
+}
+.motto {
+  font-size: 17px; font-weight: 600; letter-spacing: 1px;
+  color: var(--motivation-color);
+  transition: all 0.4s ease;
+  padding: 8px 20px; border-radius: 20px;
+  background: rgba(255,255,255,0.04);
+}
+
+.today-box { text-align: center; margin-bottom: 20px; }
+.today-box .label {
+  font-size: 12px; color: var(--text-secondary); letter-spacing: 3px; text-transform: uppercase;
+  transition: color 0.4s;
+}
+.today-box .count {
+  font-size: 88px; font-weight: 700; color: var(--accent);
+  line-height: 1; margin: 4px 0;
+  transition: all 0.3s ease;
+}
+.today-box .count.pop { transform: scale(1.12); }
+.today-box .unit { font-size: 14px; color: var(--text-secondary); }
+
+.btn-wrap { text-align: center; margin-bottom: 24px; }
+.btn {
+  width: 130px; height: 130px;
+  border-radius: 50%;
+  border: 2px solid var(--btn-border);
+  background: radial-gradient(circle at 40% 40%, var(--btn-bg-start), var(--btn-bg-end));
+  color: var(--accent);
+  font-size: 16px; font-weight: 600; letter-spacing: 2px;
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transition: all 0.3s ease;
+  position: relative;
+}
+.btn:active {
+  transform: scale(0.9);
+  box-shadow: 0 0 50px var(--accent-glow);
+}
+.btn .smoke {
+  position: absolute; width: 12px; height: 12px;
+  border-radius: 50%;
+  background: rgba(200,200,220,0.6);
+  animation: drift 1.2s ease-out forwards;
+  pointer-events: none;
+}
+@keyframes drift {
+  0% { opacity: 0.8; transform: translate(0,0) scale(1); }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.2); }
+}
+
+.undo-bar { text-align: center; margin-bottom: 16px; height: 26px; }
+.undo-btn {
+  background: none; border: 1px solid rgba(255,255,255,0.12);
+  color: #8888a0; font-size: 12px; padding: 4px 16px; border-radius: 13px;
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+  display: none;
+}
+.undo-btn.visible { display: inline-block; }
+
+/* ── 统计 ── */
+.stats { border-top: 1px solid var(--border-subtle); padding-top: 16px; }
+.stats h3 { font-size: 12px; color: var(--text-secondary); letter-spacing: 2px; margin-bottom: 10px; font-weight: 400; }
+.stats table { width: 100%; border-collapse: collapse; }
+.stats td {
+  padding: 7px 4px; font-size: 13px; color: #b0b0c0;
+  border-bottom: 1px solid rgba(255,255,255,0.04);
+}
+.stats td.amt { text-align: right; font-weight: 600; color: var(--text-primary); }
+.empty-state { text-align: center; color: #4a4a60; font-size: 13px; padding: 14px 0; }
+
+/* ── 档位专用 animation ── */
+@keyframes pulse-warm {
+  0%,100% { box-shadow: 0 0 20px rgba(255,200,100,0.15); }
+  50% { box-shadow: 0 0 40px rgba(255,200,100,0.3); }
+}
+@keyframes shake {
+  0%,100% { transform: translateX(0); }
+  10%,30%,50%,70%,90% { transform: translateX(-3px); }
+  20%,40%,60%,80% { transform: translateX(3px); }
+}
+</style>
+</head>
+<body>
+<div class="card" id="card">
+  <div class="header">
+    <h1>戒烟记录器</h1>
+    <div class="date" id="dateDisplay"></div>
+  </div>
+  <div class="motto-box"><span class="motto" id="motto"></span></div>
+  <div class="today-box">
+    <div class="label" id="stageLabel">今日已抽</div>
+    <div class="count" id="todayCount">0</div>
+    <div class="unit">支</div>
+  </div>
+  <div class="btn-wrap">
+    <button class="btn" id="smokeBtn">记 一 根</button>
+  </div>
+  <div class="undo-bar">
+    <button class="undo-btn" id="undoBtn">撤销最后一根</button>
+  </div>
+  <div class="stats">
+    <h3>近 7 天统计</h3>
+    <div id="statsTable"></div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = 'smoke_tracker_v2';
+
+// ── 四档主题配置 ──
+const themes = {
+  /* 1-5 支：暖色鼓励 */
+  warm: {
+    label: '今日已抽',
+    mottoes: ['真棒！控制得很好！', '状态完美，继续保持！', '今天的你很自律！', '少抽一根就赢一次！', '下午也稳住，加油！'],
+    bgStart: '#2d1b1a', bgEnd: '#4a2c1f',
+    accent: '#f0a050', accentGlow: 'rgba(240,160,80,0.35)',
+    btnBgStart: 'rgba(240,160,80,0.25)', btnBgEnd: 'rgba(240,160,80,0.06)',
+    btnBorder: 'rgba(240,160,80,0.4)',
+    mottoColor: '#f5c080',
+    cardExtra: '',
+    bodyAnim: ''
+  },
+  /* 6-10 支：中性提醒 */
+  caution: {
+    label: '今日已抽',
+    mottoes: ['差不多了，可以把烟收起来了', '再抽可就超标了哦', '今天已经不少了，停一停', '给自己留点余地吧', '这根之后，就别再拿了'],
+    bgStart: '#2a2a1a', bgEnd: '#3d3d1f',
+    accent: '#e0c040', accentGlow: 'rgba(224,192,64,0.3)',
+    btnBgStart: 'rgba(224,192,64,0.2)', btnBgEnd: 'rgba(224,192,64,0.05)',
+    btnBorder: 'rgba(224,192,64,0.35)',
+    mottoColor: '#e0d080',
+    cardExtra: '',
+    bodyAnim: ''
+  },
+  /* 11-15 支：冷色批评 */
+  cold: {
+    label: '⚠ 今日已抽',
+    mottoes: ['今天已经超标了，太菜了', '你管这叫戒烟？', '又一根？意志力呢？', '手是不是不听话？', '这数字好看吗？'],
+    bgStart: '#1a1a2e', bgEnd: '#16213e',
+    accent: '#6c8cff', accentGlow: 'rgba(108,140,255,0.3)',
+    btnBgStart: 'rgba(108,140,255,0.2)', btnBgEnd: 'rgba(108,140,255,0.05)',
+    btnBorder: 'rgba(108,140,255,0.35)',
+    mottoColor: '#8899dd',
+    cardExtra: '',
+    bodyAnim: ''
+  },
+  /* 16+ 支：嘲讽模式 */
+  shame: {
+    label: '💀 今日已抽',
+    mottoes: ['还记什么记，直接抽死算了', '没救了，你是烟囱吗？', '戒个屁，烟灰缸都满了', '脸呢？今天第几包了？', '别记了，记了也白记', '废物，连按钮都管不住'],
+    bgStart: '#1e1a1a', bgEnd: '#2e1818',
+    accent: '#ff5050', accentGlow: 'rgba(255,80,80,0.4)',
+    btnBgStart: 'rgba(255,80,80,0.25)', btnBgEnd: 'rgba(255,80,80,0.06)',
+    btnBorder: 'rgba(255,80,80,0.5)',
+    mottoColor: '#ff7777',
+    cardExtra: 'animation: shake 0.6s ease;',
+    bodyAnim: ''
+  }
+};
+
+function getTheme(count) {
+  if (count <= 5) return themes.warm;
+  if (count <= 10) return themes.caution;
+  if (count <= 15) return themes.cold;
+  return themes.shame;
+}
+
+function todayKey() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+
+function getLogs() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; }
+  catch(e) { return {}; }
+}
+
+function saveLogs(logs) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(logs));
+}
+
+function getRecentDays(n) {
+  const days = [];
+  for (let i = 0; i < n; i++) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    days.push(d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'));
+  }
+  return days;
+}
+
+function formatDateDisplay(key) {
+  const [y, m, d] = key.split('-');
+  const date = new Date(+y, +m-1, +d);
+  const week = ['日','一','二','三','四','五','六'];
+  return m + '月' + d + '日 周' + week[date.getDay()];
+}
+
+// 伪随机选一条（同一天同支数尽量稳定）
+function pickMotto(mottoes, seed) {
+  return mottoes[seed % mottoes.length];
+}
+
+function applyTheme(count) {
+  const theme = getTheme(count);
+  const root = document.documentElement;
+  root.style.setProperty('--bg-start', theme.bgStart);
+  root.style.setProperty('--bg-end', theme.bgEnd);
+  root.style.setProperty('--accent', theme.accent);
+  root.style.setProperty('--accent-glow', theme.accentGlow);
+  root.style.setProperty('--btn-bg-start', theme.btnBgStart);
+  root.style.setProperty('--btn-bg-end', theme.btnBgEnd);
+  root.style.setProperty('--btn-border', theme.btnBorder);
+  root.style.setProperty('--motivation-color', theme.mottoColor);
+
+  document.getElementById('stageLabel').textContent = theme.label;
+  document.getElementById('motto').textContent = pickMotto(theme.mottoes, count);
+
+  const card = document.getElementById('card');
+  card.style.cssText = theme.cardExtra;
+
+  if (count >= 16 && count % 5 === 0) {
+    card.style.animation = 'none';
+    void card.offsetWidth;
+    card.style.animation = 'shake 0.6s ease';
+  }
+}
+
+function render() {
+  const logs = getLogs();
+  const tk = todayKey();
+  const todayCount = logs[tk] || 0;
+
+  const el = document.getElementById('todayCount');
+  el.textContent = todayCount;
+  document.getElementById('dateDisplay').textContent = formatDateDisplay(tk);
+
+  // 主题
+  applyTheme(todayCount);
+
+  // 撤销按钮
+  const undoBtn = document.getElementById('undoBtn');
+  todayCount > 0 ? undoBtn.classList.add('visible') : undoBtn.classList.remove('visible');
+
+  // 7天统计
+  const recentDays = getRecentDays(7);
+  const container = document.getElementById('statsTable');
+  let html = '<table>';
+  let hasData = false;
+  recentDays.forEach((day, idx) => {
+    const c = logs[day] || 0;
+    if (c > 0 || idx === 0) {
+      hasData = true;
+      html += '<tr><td>' + (idx === 0 ? '<b>今天</b>' : formatDateDisplay(day)) + '</td><td class="amt">' + c + ' 支</td></tr>';
+    }
+  });
+  if (!hasData) {
+    html = '<div class="empty-state">暂无记录，点一下按钮开始吧</div>';
+  } else {
+    html += '</table>';
+  }
+  container.innerHTML = html;
+}
+
+function addOne() {
+  const logs = getLogs();
+  const tk = todayKey();
+  logs[tk] = (logs[tk] || 0) + 1;
+  saveLogs(logs);
+  render();
+}
+
+function undo() {
+  const logs = getLogs();
+  const tk = todayKey();
+  if (logs[tk] && logs[tk] > 0) {
+    logs[tk]--;
+    if (logs[tk] === 0) delete logs[tk];
+    saveLogs(logs);
+  }
+  render();
+}
+
+function spawnSmoke(e) {
+  const btn = e.currentTarget;
+  const rect = btn.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+  const particle = document.createElement('div');
+  particle.className = 'smoke';
+  particle.style.left = x + 'px';
+  particle.style.top = y + 'px';
+  particle.style.setProperty('--dx', (Math.random()*50-25) + 'px');
+  particle.style.setProperty('--dy', (-30-Math.random()*50) + 'px');
+  btn.appendChild(particle);
+  particle.addEventListener('animationend', () => particle.remove());
+}
+
+document.getElementById('smokeBtn').addEventListener('click', (e) => {
+  addOne();
+  spawnSmoke(e);
+  const el = document.getElementById('todayCount');
+  el.classList.add('pop');
+  setTimeout(() => el.classList.remove('pop'), 150);
+});
+
+document.getElementById('undoBtn').addEventListener('click', undo);
+
+render();
+</script>
+</body>
+</html>
